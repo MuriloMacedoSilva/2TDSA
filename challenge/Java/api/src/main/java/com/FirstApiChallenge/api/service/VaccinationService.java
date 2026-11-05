@@ -2,7 +2,6 @@ package com.FirstApiChallenge.api.service;
 
 import com.FirstApiChallenge.api.dto.VaccinationRequestDTO;
 import com.FirstApiChallenge.api.dto.VaccinationResponseDTO;
-import com.FirstApiChallenge.api.enums.LinkStatus;
 import com.FirstApiChallenge.api.enums.NotificationType;
 import com.FirstApiChallenge.api.exception.CustomException;
 import com.FirstApiChallenge.api.model.Animal;
@@ -11,9 +10,9 @@ import com.FirstApiChallenge.api.model.Vaccination;
 import com.FirstApiChallenge.api.model.Veterinarian;
 import com.FirstApiChallenge.api.repository.AnimalRepository;
 import com.FirstApiChallenge.api.repository.TutorRepository;
+import com.FirstApiChallenge.api.repository.VaccinationHistoryReader;
 import com.FirstApiChallenge.api.repository.VaccinationRepository;
 import com.FirstApiChallenge.api.repository.VeterinarianRepository;
-import com.FirstApiChallenge.api.repository.VeterinarianTutorLinkRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,22 +27,25 @@ public class VaccinationService {
     private final AnimalRepository animalRepository;
     private final TutorRepository tutorRepository;
     private final VeterinarianRepository veterinarianRepository;
-    private final VeterinarianTutorLinkRepository linkRepository;
-    private final NotificationService notificationService;
+    private final VaccinationHistoryReader vaccinationHistoryReader;
+    private final ClinicalAccessValidator accessValidator;
+    private final NotificationPublisher notificationPublisher;
 
     public VaccinationService(
             VaccinationRepository vaccinationRepository,
             AnimalRepository animalRepository,
             TutorRepository tutorRepository,
             VeterinarianRepository veterinarianRepository,
-            VeterinarianTutorLinkRepository linkRepository,
-            NotificationService notificationService) {
+            VaccinationHistoryReader vaccinationHistoryReader,
+            ClinicalAccessValidator accessValidator,
+            NotificationPublisher notificationPublisher) {
         this.vaccinationRepository = vaccinationRepository;
         this.animalRepository = animalRepository;
         this.tutorRepository = tutorRepository;
         this.veterinarianRepository = veterinarianRepository;
-        this.linkRepository = linkRepository;
-        this.notificationService = notificationService;
+        this.vaccinationHistoryReader = vaccinationHistoryReader;
+        this.accessValidator = accessValidator;
+        this.notificationPublisher = notificationPublisher;
     }
 
     @Transactional
@@ -63,7 +65,7 @@ public class VaccinationService {
 
         Vaccination savedVaccination = vaccinationRepository.saveAndFlush(vaccination);
 
-        notificationService.createTutorNotification(
+        notificationPublisher.createTutorNotification(
                 animal.getTutor(),
                 "A vacina \"" + vaccination.getVaccineName() + "\" foi registrada para "
                         + animal.getName() + ".",
@@ -80,14 +82,7 @@ public class VaccinationService {
             VaccinationRequestDTO request) {
         Vaccination vaccination = findVaccination(vaccinationId);
         Veterinarian veterinarian = findVeterinarian(veterinarianCpf);
-
-        if (!vaccination.getVeterinarian().getId().equals(veterinarian.getId())) {
-            throw new CustomException(
-                    "Esta vacinação não pertence ao veterinário informado",
-                    HttpStatus.FORBIDDEN
-            );
-        }
-
+        requireAuthor(vaccination, veterinarian);
         validateAcceptedLink(veterinarian, vaccination.getAnimal().getTutor());
         validateRequest(request);
         applyRequest(vaccination, request);
@@ -95,19 +90,24 @@ public class VaccinationService {
         return VaccinationResponseDTO.fromEntity(vaccinationRepository.saveAndFlush(vaccination));
     }
 
+    @Transactional
+    public void delete(Long vaccinationId, String veterinarianCpf) {
+        Vaccination vaccination = findVaccination(vaccinationId);
+        Veterinarian veterinarian = findVeterinarian(veterinarianCpf);
+        requireAuthor(vaccination, veterinarian);
+        validateAcceptedLink(veterinarian, vaccination.getAnimal().getTutor());
+        vaccinationRepository.delete(vaccination);
+        vaccinationRepository.flush();
+    }
+
     @Transactional(readOnly = true)
     public List<VaccinationResponseDTO> getByAnimalForTutor(String tutorCpf, Long animalId) {
         Tutor tutor = findTutor(tutorCpf);
         Animal animal = findAnimal(animalId);
 
-        if (!animal.getTutor().getId().equals(tutor.getId())) {
-            throw new CustomException(
-                    "Este animal não pertence ao tutor informado",
-                    HttpStatus.FORBIDDEN
-            );
-        }
+        accessValidator.requireTutorOwnership(tutor, animal);
 
-        return mapVaccinations(vaccinationRepository.findByAnimalIdOrderByApplicationDateDesc(animalId));
+        return vaccinationHistoryReader.findByAnimalId(animalId);
     }
 
     @Transactional(readOnly = true)
@@ -118,11 +118,7 @@ public class VaccinationService {
         Animal animal = findAnimal(animalId);
         validateAcceptedLink(veterinarian, animal.getTutor());
 
-        return mapVaccinations(vaccinationRepository.findByAnimalIdOrderByApplicationDateDesc(animalId));
-    }
-
-    private List<VaccinationResponseDTO> mapVaccinations(List<Vaccination> vaccinations) {
-        return vaccinations.stream().map(VaccinationResponseDTO::fromEntity).toList();
+        return vaccinationHistoryReader.findByAnimalId(animalId);
     }
 
     private Vaccination findVaccination(Long vaccinationId) {
@@ -146,15 +142,13 @@ public class VaccinationService {
     }
 
     private void validateAcceptedLink(Veterinarian veterinarian, Tutor tutor) {
-        boolean hasAcceptedLink = linkRepository.existsByVeterinarianCpfAndTutorCpfAndStatus(
-                veterinarian.getCpf(),
-                tutor.getCpf(),
-                LinkStatus.ACCEPTED
-        );
+        accessValidator.requireAcceptedLink(veterinarian, tutor);
+    }
 
-        if (!hasAcceptedLink) {
+    private void requireAuthor(Vaccination vaccination, Veterinarian veterinarian) {
+        if (!vaccination.getVeterinarian().getId().equals(veterinarian.getId())) {
             throw new CustomException(
-                    "Veterinário não possui vínculo aceito com o tutor deste animal",
+                    "Esta vacinação não pertence ao veterinário informado",
                     HttpStatus.FORBIDDEN
             );
         }

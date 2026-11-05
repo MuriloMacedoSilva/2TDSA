@@ -1,0 +1,169 @@
+package com.FirstApiChallenge.api.service;
+
+import com.FirstApiChallenge.api.dto.DashboardMonthlyAppointmentMetricDTO;
+import com.FirstApiChallenge.api.dto.DashboardSpeciesMetricDTO;
+import com.FirstApiChallenge.api.dto.DashboardUpcomingAppointmentDTO;
+import com.FirstApiChallenge.api.dto.VeterinarianDashboardResponseDTO;
+import com.FirstApiChallenge.api.enums.AppointmentStatus;
+import com.FirstApiChallenge.api.enums.LinkStatus;
+import com.FirstApiChallenge.api.exception.CustomException;
+import com.FirstApiChallenge.api.repository.AnimalRepository;
+import com.FirstApiChallenge.api.repository.AppointmentRepository;
+import com.FirstApiChallenge.api.repository.DashboardMetricsReader;
+import com.FirstApiChallenge.api.repository.VeterinarianRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class VeterinarianDashboardService {
+
+    private static final int MONTHS_IN_SERIES = 6;
+    private static final List<AppointmentStatus> UPCOMING_STATUSES = List.of(
+            AppointmentStatus.PENDING,
+            AppointmentStatus.CONFIRMED
+    );
+    private static final String[] MONTH_LABELS = {
+            "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+            "Jul", "Ago", "Set", "Out", "Nov", "Dez"
+    };
+
+    private final VeterinarianRepository veterinarianRepository;
+    private final DashboardMetricsReader dashboardMetricsReader;
+    private final AnimalRepository animalRepository;
+    private final AppointmentRepository appointmentRepository;
+
+    public VeterinarianDashboardService(
+            VeterinarianRepository veterinarianRepository,
+            DashboardMetricsReader dashboardMetricsReader,
+            AnimalRepository animalRepository,
+            AppointmentRepository appointmentRepository) {
+        this.veterinarianRepository = veterinarianRepository;
+        this.dashboardMetricsReader = dashboardMetricsReader;
+        this.animalRepository = animalRepository;
+        this.appointmentRepository = appointmentRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public VeterinarianDashboardResponseDTO getDashboard(String veterinarianCpf) {
+        var veterinarian = veterinarianRepository.findByCpf(veterinarianCpf)
+                .orElseThrow(() -> new CustomException(
+                        "Veterinário não encontrado.",
+                        HttpStatus.NOT_FOUND
+                ));
+
+        LocalDateTime generatedAt = LocalDateTime.now();
+        var metrics = dashboardMetricsReader.readVeterinarianMetrics(
+                veterinarian.getId(),
+                veterinarianCpf,
+                generatedAt
+        );
+        List<YearMonth> months = lastSixMonths(YearMonth.from(generatedAt));
+        LocalDateTime seriesStart = months.getFirst().atDay(1).atStartOfDay();
+        LocalDateTime seriesEnd = YearMonth.from(generatedAt).plusMonths(1).atDay(1).atStartOfDay();
+
+        List<DashboardMonthlyAppointmentMetricDTO> monthlyMetrics = buildMonthlyMetrics(
+                months,
+                appointmentRepository.findScheduledAtByVeterinarianAndStatusInPeriod(
+                        veterinarianCpf,
+                        AppointmentStatus.COMPLETED,
+                        seriesStart,
+                        seriesEnd
+                )
+        );
+
+        List<DashboardSpeciesMetricDTO> speciesMetrics = buildSpeciesMetrics(
+                animalRepository.countBySpeciesAndAcceptedVeterinarianLink(
+                        veterinarianCpf,
+                        LinkStatus.ACCEPTED
+                )
+        );
+
+        List<DashboardUpcomingAppointmentDTO> upcomingAppointments = appointmentRepository
+                .findTop5ByVeterinarianCpfAndScheduledAtGreaterThanEqualAndStatusInOrderByScheduledAtAsc(
+                        veterinarianCpf,
+                        generatedAt,
+                        UPCOMING_STATUSES
+                )
+                .stream()
+                .map(appointment -> new DashboardUpcomingAppointmentDTO(
+                        appointment.getId(),
+                        appointment.getAnimal().getId(),
+                        appointment.getAnimal().getName(),
+                        appointment.getTutor().getName(),
+                        appointment.getScheduledAt(),
+                        appointment.getReason(),
+                        appointment.getStatus()
+                ))
+                .toList();
+
+        return new VeterinarianDashboardResponseDTO(
+                metrics.linkedTutors(),
+                metrics.activePatients(),
+                metrics.appointmentsToday(),
+                metrics.pendingAppointments(),
+                metrics.confirmedAppointments(),
+                metrics.completedAppointments(),
+                metrics.pendingExams(),
+                monthlyMetrics,
+                speciesMetrics,
+                upcomingAppointments,
+                generatedAt
+        );
+    }
+
+    static List<YearMonth> lastSixMonths(YearMonth currentMonth) {
+        List<YearMonth> months = new ArrayList<>(MONTHS_IN_SERIES);
+        for (int offset = MONTHS_IN_SERIES - 1; offset >= 0; offset--) {
+            months.add(currentMonth.minusMonths(offset));
+        }
+        return months;
+    }
+
+    private List<DashboardMonthlyAppointmentMetricDTO> buildMonthlyMetrics(
+            List<YearMonth> months,
+            List<LocalDateTime> completedAppointments) {
+        Map<YearMonth, Long> counts = new LinkedHashMap<>();
+        months.forEach(month -> counts.put(month, 0L));
+        completedAppointments.forEach(scheduledAt -> counts.computeIfPresent(
+                YearMonth.from(scheduledAt),
+                (month, count) -> count + 1
+        ));
+
+        return counts.entrySet().stream()
+                .map(entry -> new DashboardMonthlyAppointmentMetricDTO(
+                        entry.getKey().getYear(),
+                        entry.getKey().getMonthValue(),
+                        MONTH_LABELS[entry.getKey().getMonthValue() - 1],
+                        entry.getValue()
+                ))
+                .toList();
+    }
+
+    private List<DashboardSpeciesMetricDTO> buildSpeciesMetrics(
+            List<AnimalRepository.SpeciesCountProjection> projections) {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        projections.forEach(metric -> {
+            String species = metric.getSpecies();
+            String label = species == null || species.isBlank() ? "Não informado" : species.trim();
+            counts.merge(label, metric.getCount(), Long::sum);
+        });
+
+        return counts.entrySet().stream()
+                .map(entry -> new DashboardSpeciesMetricDTO(entry.getKey(), entry.getValue()))
+                .sorted((first, second) -> {
+                    int countComparison = Long.compare(second.count(), first.count());
+                    return countComparison != 0
+                            ? countComparison
+                            : first.species().compareToIgnoreCase(second.species());
+                })
+                .toList();
+    }
+}

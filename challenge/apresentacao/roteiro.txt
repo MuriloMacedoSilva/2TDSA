@@ -1,0 +1,105 @@
+“Boa noite. Esses dias eu fui ao dentista e recebi um encaminhamento em papel para fazer um raio-X. A data do retorno veio pelo WhatsApp. No meio da rotina de trabalho e faculdade, perdi o papel e agora preciso voltar até a clínica só para pegar outro.
+
+Isso me fez perceber uma coisa: muitas vezes o problema não é falta de informação. É a informação estar fragmentada.
+
+Uma parte está em um documento, outra em uma mensagem, outra com o profissional — e a responsabilidade de organizar tudo acaba ficando com quem está sendo atendido.
+
+No cuidado veterinário, o desafio da CLYVO mostra justamente essa quebra de continuidade. Então nós fizemos uma pergunta…”
+
+
+Pausa curta.
+
+“E se o tutor não precisasse lembrar, organizar e interpretar sozinho toda a jornada de saúde do seu pet?”
+
+“Foi daí que construímos a CLYVO.”
+
+“A CLYVO conecta consultas, prontuários, prescrições, exames, vacinas e próximos eventos em uma única jornada.
+
+O tutor entende o que aconteceu, o que precisa de atenção e o que vem depois. E a clínica continua presente mesmo depois que ele sai do atendimento.
+
+Então existe uma diferença importante entre o que estamos propondo e um sistema de gestão convencional:
+
+o ERP administra a clínica. A CLYVO administra a continuidade do cuidado e do relacionamento.”
+
+
+“Na prática, nós queremos reduzir a carga mental do tutor.
+
+Ele não precisa lembrar sozinho quando foi a última vacina, qual exame ficou pendente, qual foi a prescrição ou quando precisa retornar.
+
+Na CLYVO, ele tem seus pets, histórico, consultas, exames, prescrições, vacinas, notificações, conversa com o veterinário e uma visão do que merece atenção agora.
+
+Em vez de entregar mais informação para o tutor organizar, nós organizamos essa informação para ele.”
+
+
+“Mas organizar informação é só o primeiro passo. O segundo é ajudar o tutor a entender essa informação.
+
+Por isso criamos a CLYVO AI.
+
+Ela não é um chatbot genérico. Quando o tutor pergunta sobre um pet, nossa API valida o acesso e reúne o contexto real daquele animal: prontuários, prescrições, exames, vacinações e consultas.
+
+Só depois esse contexto chega à inteligência artificial.
+
+Isso significa que a CLYVO AI não responde apenas à pergunta. Ela responde com base na história daquele pet.
+
+Ela pode resumir um histórico, explicar registros em uma linguagem mais simples ou ajudar o tutor a preparar perguntas para a próxima consulta.
+
+E colocamos um limite importante: ela apoia o cuidado, mas não substitui o veterinário. Diagnóstico e prescrição continuam sendo responsabilidades do profissional.”
+
+
+
+“E isso também resolve uma dor de negócio.
+
+Hoje, muitas vezes a clínica volta a encontrar aquele tutor quando existe uma urgência ou um gatilho evidente.
+
+Com a CLYVO, surgem pontos legítimos de contato durante toda a jornada: uma vacina, um exame, um retorno, uma consulta, uma prescrição ou um acompanhamento.
+
+Quanto maior a continuidade, maior o potencial de adesão preventiva, recorrência e retenção.
+
+E nós conseguimos medir essa hipótese pelos próprios indicadores propostos no desafio: retenção em 90 dias, NPS, adesão preventiva e LTV por pet.”
+
+
+“E isso não ficou apenas no conceito ou no Figma.
+
+Construímos um MVP funcional de ponta a ponta.
+
+Temos aplicativo mobile, backend em Java com banco relacional, dashboards para tutor e veterinário, notificações push, chat, consultas, prontuários, prescrições, exames e vacinação.
+
+E separamos nossa inteligência artificial em um microsserviço .NET integrado ao Gemma.
+
+Ou seja: os principais fluxos que estamos apresentando hoje realmente funcionam.”
+
+
+
+“Para transformar isso em negócio, pensamos a CLYVO como um SaaS B2B2C.
+
+A clínica contrata a plataforma e oferece essa experiência aos seus tutores.
+
+O modelo pode escalar pelo número de pets ativos, profissionais ou unidades, com evolução futura para módulos premium de IA, analytics e integrações.
+
+Para a clínica, portanto, a CLYVO não vende apenas software. Ela vende continuidade, relacionamento e potencial de recorrência.”
+
+
+“No fim, nossa proposta é simples.
+
+A CLYVO não espera o próximo problema acontecer para voltar a falar com o tutor.
+
+Ela mantém clínica, tutor e pet conectados antes dele.”
+
+
+
+“Essa é a CLYVO. Obrigado.”
+
+
+
+
+minha história → informação fragmentada → continuidade → tutor → IA → retenção → MVP → negócio → fechamento.
+
+
+história do dentista → informação fragmentada
+“da consulta pontual ao cuidado contínuo”
+experiência do tutor → reduzir carga mental
+CLYVO AI → usa a história real do pet
+retenção → mais pontos legítimos de contato
+MVP real → React Native + Java + PostgreSQL + .NET + Gemma
+monetização → SaaS B2B2C
+fechamento → “cuidado que continua”

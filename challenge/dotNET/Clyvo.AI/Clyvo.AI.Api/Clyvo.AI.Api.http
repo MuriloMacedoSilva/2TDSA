@@ -1,0 +1,27 @@
+@Clyvo.AI.Api_HostAddress = http://localhost:5283
+
+GET {{Clyvo.AI.Api_HostAddress}}/health
+Accept: application/json
+
+###
+
+POST {{Clyvo.AI.Api_HostAddress}}/api/v1/ai/chat
+Content-Type: application/json
+
+{
+  "question": "Resuma o histórico recente da Luna.",
+  "actorType": "TUTOR",
+  "animal": {
+    "id": 1,
+    "name": "Luna",
+    "species": "Cachorro",
+    "breed": "Beagle",
+    "age": 3,
+    "weight": 8.4
+  },
+  "medicalRecords": [],
+  "prescriptions": [],
+  "exams": [],
+  "vaccinations": [],
+  "appointments": []
+}
